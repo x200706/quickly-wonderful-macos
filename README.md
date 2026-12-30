@@ -101,7 +101,7 @@ bash settings.sh dark                 # 只改深色模式，還有 tap、ext
 （圖是真的 zsh 和 Starship 在 Linux 上跑出來的畫面，系統圖示換成 Mac 上會看到的那個。）
 
 - **會多裝兩樣東西：** Starship，還有一個有圖示的字型 MesloLGS Nerd Font。用 Homebrew 裝，安裝前會先問。
-- **字型會自動換：** 內建「終端機」現在用的描述檔會換成這個字型。沒換成功的話圖示會變方塊，腳本會告訴你怎麼手動換。
+- **字型會自動換：** 內建「終端機」現在用的描述檔會換成這個字型。macOS 還沒認到剛裝好的字型時，腳本會先幫你登錄。沒換成功的話圖示會變方塊，腳本會告訴你怎麼手動換。
 - **VS Code 的終端機要自己換：** 設定裡搜尋 `terminal.integrated.fontFamily`，填 `MesloLGS Nerd Font`。
 - **macOS 要 26 以上：** 舊版內建的終端機顯示不出這些顏色，腳本會停下來，請你改用簡單版。
 - **想自己改樣式：** 改 `~/.quickly-wonderful-macos/starship.toml`。例如覺得打字的空間太小，把 `[line_break]` 下面的 `disabled = true` 改成 `false`，指令就會換到下一行。你原本的 `~/.config/starship.toml` 不會動。

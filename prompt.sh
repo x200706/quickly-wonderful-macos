@@ -108,6 +108,29 @@ end run
 APPLESCRIPT
 }
 
+# 剛裝好的字型，macOS 有時候認不到，終端機會不報錯直接忽略。認不到就登錄 MesloLGS 的四個字型檔
+register_font() {
+  local dir
+  for dir in "$HOME/Library/Fonts" /Library/Fonts; do
+    [ -f "$dir/MesloLGSNerdFont-Regular.ttf" ] && break
+  done
+  [ -f "$dir/MesloLGSNerdFont-Regular.ttf" ] || return 1
+  osascript -l JavaScript - "$FONT" "$dir" >/dev/null 2>&1 <<'JXA'
+ObjC.import('AppKit')
+ObjC.import('CoreText')
+function run(argv) {
+  const known = () => !$.NSFont.fontWithNameSize(argv[0], 12).isNil()
+  if (known()) return
+  for (const style of ['Regular', 'Bold', 'Italic', 'BoldItalic']) {
+    const url = $.NSURL.fileURLWithPath(argv[1] + '/MesloLGSNerdFont-' + style + '.ttf')
+    $.CTFontManagerRegisterFontsForURL(url, 2, null) // 2 = 這個使用者，重開機後也有效
+  }
+  for (let i = 0; i < 10 && !known(); i++) delay(0.5)
+  if (!known()) throw new Error('font not registered')
+}
+JXA
+}
+
 is_nerd() { case "$1" in MesloLGSNF* | 'MesloLGS N'*) return 0 ;; *) return 1 ;; esac; }
 
 manual_font() {
@@ -132,6 +155,7 @@ sync() {
     manual_font
     return
   fi
+  register_font # 認不到也繼續，後面會檢查字型有沒有換成功
   ! is_nerd "$old" || return 0
   # 每個描述檔只記第一次的字型，一行一個：字型<Tab>描述檔
   if ! cut -f 2 "$FONTS" 2>/dev/null | grep -qxF -- "$profile"; then
