@@ -42,10 +42,10 @@ setup() {
   esac
 
   answer=
-  printf '\n4/5 美化提示列？ 1 彩虹版 2 簡單版，Enter 跳過：'
+  printf '\n4/5 美化提示列？ 1 彩色色塊（會裝 Starship 和一個字型） 2 簡單版（不裝東西），Enter 跳過：'
   read -r answer || echo
   case "$answer" in
-    1) run 提示列 prompt.sh rainbow ;;
+    1) run 提示列 prompt.sh starship --yes ;;
     2) run 提示列 prompt.sh simple ;;
     *) echo "  跳過" ;;
   esac

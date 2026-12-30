@@ -1,40 +1,40 @@
 #!/bin/bash
-# 美化終端機的提示列（zsh）。不用另外裝字型或外掛。
+# 美化終端機的提示列（zsh）。
 #
-#   bash prompt.sh            彩虹版：資料夾、git 分支、三個彩色箭頭
-#   bash prompt.sh simple     簡單版：資料夾名稱加一個箭頭
-#   bash prompt.sh restore    拿掉，回到原本的提示列
+#   bash prompt.sh            彩色色塊版：資料夾、git、時間、跑了多久，用 Starship 畫的
+#   bash prompt.sh simple     簡單版：資料夾名稱加一個箭頭，不用裝任何東西
+#   bash prompt.sh sync       換過終端機配色以後，把字型和色塊顏色對上（colors.sh 會自己跑）
+#   bash prompt.sh restore    回到原本的提示列和字型
 #
-# 只會在 ~/.zshrc 加一段有標記的設定。重複跑是更新那一段，不會越加越多。
+# 彩色色塊版會用 Homebrew 裝 Starship 和 Meslo 字型，安裝前會先問，加 --yes 就不問。
+# ~/.zshrc 只加一段有標記的設定，重複跑是更新那一段。不會動你自己的 ~/.config/starship.toml。
 
 BEGIN='# >>> quickly-wonderful-macos >>>'
 END='# <<< quickly-wonderful-macos <<<'
 ZSHRC="${ZDOTDIR:-$HOME}/.zshrc"
 STATE="$HOME/.quickly-wonderful-macos"
+CONFIG="$STATE/starship.toml"
+FONTS="$STATE/fonts-before.txt"
+FONT=MesloLGSNF-Regular # MesloLGS Nerd Font 在系統裡的名稱
+HERE=$(cd "$(dirname "$0")" && pwd) || exit 1
 
 die() { echo "✗ $*" >&2; exit 1; }
-usage() { sed -n '2,8p' "$0" | sed 's/^# \{0,1\}//'; }
+usage() { sed -n '2,10p' "$0" | sed 's/^# \{0,1\}//'; }
 
-rainbow_block() {
+starship_block() {
   cat <<'ZSH'
 export CLICOLOR=1
-setopt AUTO_CD PROMPT_SUBST
-autoload -Uz vcs_info add-zsh-hook
-zstyle ':vcs_info:*' enable git
-zstyle ':vcs_info:git:*' check-for-changes true
-zstyle ':vcs_info:git:*' unstagedstr '*'
-zstyle ':vcs_info:git:*' stagedstr '+'
-zstyle ':vcs_info:git:*' formats '  %F{151}%b%F{216}%u%c%f'
-zstyle ':vcs_info:git:*' actionformats '  %F{151}%b%F{216}%u%c %F{210}(%a)%f'
-_qwm_precmd() {
-  vcs_info_msg_0_=
-  # 新 Mac 還沒裝開發工具時，執行 git 會跳出安裝視窗，所以先確認
-  if [[ ${commands[git]} != /usr/bin/git ]] || /usr/bin/xcode-select -p >/dev/null 2>&1; then
-    vcs_info 2>/dev/null
-  fi
-}
-add-zsh-hook precmd _qwm_precmd
-PROMPT=$'\n''%F{183}%~%f${vcs_info_msg_0_}'$'\n''%(?.%F{211}❯%F{222}❯%F{117}❯.%F{203}❯❯❯)%f '
+setopt AUTO_CD
+for _qwm_starship in /opt/homebrew/bin/starship /usr/local/bin/starship ${commands[starship]}; do
+  [[ -x $_qwm_starship ]] && break
+done
+if [[ -x $_qwm_starship ]]; then
+  export STARSHIP_CONFIG="$HOME/.quickly-wonderful-macos/starship.toml"
+  eval "$($_qwm_starship init zsh)"
+else
+  PROMPT='%F{magenta}%1~%f %F{cyan}❯%f '
+fi
+unset _qwm_starship
 ZSH
 }
 
@@ -56,14 +56,14 @@ without_block() {
   ' "$ZSHRC"
 }
 
-apply() {
+write_block() { # starship 或 simple
   local tmp
   mkdir -p "$STATE" || die "建不了備份資料夾：${STATE}"
   tmp=$(mktemp) || die "建不了暫存檔"
   if [ -f "$ZSHRC" ]; then
-    without_block > "$tmp" || { rm -f "$tmp"; die "${ZSHRC} 裡的標記不成對，請先手動整理，沒有改任何東西"; }
+    without_block > "$tmp" || { rm -f "$tmp"; die "${ZSHRC} 裡的標記不成對，請先手動整理，沒有改這個檔"; }
     if [ ! -f "$STATE/zshrc-before" ]; then
-      cp "$ZSHRC" "$STATE/zshrc-before" || { rm -f "$tmp"; die "備份失敗，沒有改任何東西"; }
+      cp "$ZSHRC" "$STATE/zshrc-before" || { rm -f "$tmp"; die "備份失敗，沒有改 ${ZSHRC}"; }
       echo "✓ 已備份：${STATE}/zshrc-before"
     fi
   fi
@@ -71,28 +71,152 @@ apply() {
   # 用 cat 寫回去，.zshrc 是捷徑（symlink）也不會被換掉
   cat "$tmp" > "$ZSHRC" || { rm -f "$tmp"; die "寫入 ${ZSHRC} 失敗"; }
   rm -f "$tmp"
-  echo "✓ 提示列換好了，開一個新的終端機視窗就看得到。還原：bash prompt.sh restore"
+}
+
+find_starship() {
+  for STARSHIP in /opt/homebrew/bin/starship /usr/local/bin/starship "$(command -v starship)"; do
+    [ -n "$STARSHIP" ] && [ -x "$STARSHIP" ] && return 0
+  done
+  return 1
+}
+
+has_font() {
+  [ -f "$HOME/Library/Fonts/MesloLGSNerdFont-Regular.ttf" ] || [ -f /Library/Fonts/MesloLGSNerdFont-Regular.ttf ]
+}
+
+# 終端機現在預設的描述檔名稱
+current_profile() {
+  osascript -e 'tell application "Terminal" to return name of default settings' 2>/dev/null
+}
+
+get_font() { # 描述檔
+  osascript - "$1" 2>/dev/null <<'APPLESCRIPT'
+on run argv
+  set profileName to (item 1 of argv) as text
+  tell application "Terminal" to return font name of settings set profileName
+end run
+APPLESCRIPT
+}
+
+set_font() { # 描述檔 字型
+  osascript - "$1" "$2" >/dev/null 2>&1 <<'APPLESCRIPT'
+on run argv
+  set profileName to (item 1 of argv) as text
+  set newFont to (item 2 of argv) as text
+  tell application "Terminal" to set font name of settings set profileName to newFont
+end run
+APPLESCRIPT
+}
+
+is_nerd() { case "$1" in MesloLGSNF* | 'MesloLGS N'*) return 0 ;; *) return 1 ;; esac; }
+
+manual_font() {
+  echo "• 字型沒有自動換成功，圖示會變成方塊。請手動換："
+  echo "  終端機 > 設定 > 描述檔 > 文字 > 字體的「更改」> 選 MesloLGS Nerd Font"
+}
+
+# 把現在的描述檔換成 Nerd Font，色塊顏色對上 Catppuccin 的哪一款
+sync() {
+  local profile old palette tmp
+  profile=$(current_profile)
+  case "$profile" in
+    catppuccin-macchiato) palette=catppuccin_macchiato ;;
+    catppuccin-frappe) palette=catppuccin_frappe ;;
+    *) palette=catppuccin_mocha ;;
+  esac
+  tmp=$(mktemp) || die "建不了暫存檔"
+  sed "s/^palette = .*/palette = '${palette}'/" "$CONFIG" > "$tmp" && cat "$tmp" > "$CONFIG"
+  rm -f "$tmp"
+
+  if [ -z "$profile" ] || ! old=$(get_font "$profile") || [ -z "$old" ]; then
+    manual_font
+    return
+  fi
+  ! is_nerd "$old" || return 0
+  # 每個描述檔只記第一次的字型，一行一個：字型<Tab>描述檔
+  if ! cut -f 2 "$FONTS" 2>/dev/null | grep -qxF -- "$profile"; then
+    printf '%s\t%s\n' "$old" "$profile" >> "$FONTS" || die "備份字型失敗"
+  fi
+  set_font "$profile" "$FONT"
+  if is_nerd "$(get_font "$profile")"; then
+    echo "✓ 終端機字型換成 MesloLGS Nerd Font（描述檔：${profile}）"
+  else
+    manual_font
+  fi
+}
+
+restore_fonts() {
+  local font profile
+  [ -f "$FONTS" ] || return 0
+  while IFS=$'\t' read -r font profile; do
+    if set_font "$profile" "$font" </dev/null; then
+      echo "✓ 字型換回 ${font}（描述檔：${profile}）"
+    else
+      echo "• 字型沒換回去，描述檔 ${profile} 原本是 ${font}，可以到 終端機 > 設定 > 描述檔 手動改"
+    fi
+  done < "$FONTS"
+  rm -f "$FONTS"
+}
+
+starship_on() { grep -qsF 'quickly-wonderful-macos/starship.toml' "$ZSHRC"; }
+
+apply_starship() { # --yes 或空的
+  local major tmp
+  major=$(sw_vers -productVersion | cut -d . -f 1)
+  if [ "${TERM_PROGRAM:-}" = Apple_Terminal ] && [ "$major" -lt 26 ]; then
+    die "內建的終端機要 macOS 26 以上才能正確顯示這些顏色。可以改用 bash prompt.sh simple"
+  fi
+  if ! find_starship || ! has_font; then
+    [ -f "$HERE/apps.sh" ] || die "找不到 apps.sh，請把整個資料夾一起下載"
+    /bin/bash "$HERE/apps.sh" install starship font-meslo-lg-nerd-font ${1:+"$1"} || die "需要的東西沒裝好，提示列沒有改"
+    find_starship || die "找不到 starship，提示列沒有改"
+  fi
+
+  mkdir -p "$STATE" || die "建不了備份資料夾：${STATE}"
+  if [ ! -s "$CONFIG" ]; then
+    tmp=$(mktemp) || die "建不了暫存檔"
+    # 樣式直接用 Starship 官方的 catppuccin-powerline，只改兩個地方：
+    # 不顯示毫秒；指令跑超過 45 秒不要跳桌面通知
+    "$STARSHIP" preset catppuccin-powerline > "$tmp" && [ -s "$tmp" ] || { rm -f "$tmp"; die "產生樣式失敗，提示列沒有改"; }
+    sed -e 's/^show_milliseconds = .*/show_milliseconds = false/' \
+      -e 's/^show_notifications = .*/show_notifications = false/' "$tmp" > "$CONFIG" || { rm -f "$tmp"; die "寫入 ${CONFIG} 失敗"; }
+    rm -f "$tmp"
+  fi
+  write_block starship
+  sync
+  echo "✓ 提示列換成彩色色塊了，開一個新的終端機視窗就看得到。還原：bash prompt.sh restore"
+}
+
+apply_simple() {
+  write_block simple
+  restore_fonts
+  echo "✓ 提示列換成簡單版了，開一個新的終端機視窗就看得到。還原：bash prompt.sh restore"
 }
 
 restore() {
-  local tmp
+  local tmp now
   if [ ! -f "$ZSHRC" ] || ! grep -qxF "$BEGIN" "$ZSHRC"; then
     die "${ZSHRC} 裡沒有這支腳本加的設定，不用還原"
   fi
+  now=$(date +%Y%m%d-%H%M%S)
   tmp=$(mktemp) || die "建不了暫存檔"
   without_block > "$tmp" || { rm -f "$tmp"; die "${ZSHRC} 裡的標記不成對，請手動整理，沒有改任何東西"; }
   cat "$tmp" > "$ZSHRC" || { rm -f "$tmp"; die "寫入 ${ZSHRC} 失敗"; }
   rm -f "$tmp"
-  if [ -f "$STATE/zshrc-before" ]; then
-    mv "$STATE/zshrc-before" "$STATE/zshrc-restored-$(date +%Y%m%d-%H%M%S)"
-  fi
+  restore_fonts
+  [ ! -f "$STATE/zshrc-before" ] || mv "$STATE/zshrc-before" "$STATE/zshrc-restored-$now"
+  [ ! -f "$CONFIG" ] || mv "$CONFIG" "$STATE/starship-restored-$now.toml"
   echo "✓ 拿掉了，開一個新的終端機視窗就會恢復。你自己加的其他設定都還在"
+  echo "  Starship 和字型還裝著，不要的話跑 bash apps.sh restore"
 }
 
 [ "$(uname)" = Darwin ] || die "這支只能在 Mac 上跑"
-case "${1:-rainbow}" in
-  rainbow | simple) apply "${1:-rainbow}" ;;
-  restore) restore ;;
-  -h | --help | help) usage ;;
+case "${1:-starship} ${2:-}" in
+  'starship ' | 'starship --yes') apply_starship "${2:-}" ;;
+  '--yes ') apply_starship --yes ;;
+  'simple ') apply_simple ;;
+  'sync ') if starship_on && [ -s "$CONFIG" ]; then sync; fi ;;
+  'restore ') restore ;;
+  '-h ' | '--help ' | 'help ') usage ;;
   *) usage; exit 1 ;;
 esac

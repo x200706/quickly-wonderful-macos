@@ -12,6 +12,7 @@
 COMMIT=671f4e176c6223e66995a1d30d7ddd4e736721af
 STATE="$HOME/.quickly-wonderful-macos"
 BEFORE="$STATE/terminal-before.txt"
+HERE=$(cd "$(dirname "$0")" && pwd) || exit 1
 
 die() { echo "✗ $*" >&2; exit 1; }
 usage() { sed -n '2,10p' "$0" | sed 's/^# \{0,1\}//'; }
@@ -43,6 +44,11 @@ on run argv
   end tell
 end run
 APPLESCRIPT
+}
+
+# 用了彩色色塊提示列的話，字型和色塊顏色要跟著換
+sync_prompt() {
+  [ ! -f "$HERE/prompt.sh" ] || /bin/bash "$HERE/prompt.sh" sync
 }
 
 apply() {
@@ -82,6 +88,7 @@ apply() {
   fi
 
   use_profile "$name" "$name" || die "換配色失敗"
+  sync_prompt
   echo "✓ 換成 ${name} 了。還原：bash colors.sh restore"
 }
 
@@ -92,6 +99,7 @@ restore() {
   startup=$(sed -n 2p "$BEFORE")
   use_profile "$default" "${startup:-$default}" || die "還原失敗。可以手動選：終端機 > 設定 > 描述檔 > ${default}"
   rm -f "$BEFORE"
+  sync_prompt
   echo "✓ 換回 ${default} 了。Catppuccin 還留在描述檔清單，不要的話可以自己刪"
 }
 

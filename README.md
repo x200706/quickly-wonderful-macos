@@ -68,14 +68,14 @@ bash setup.sh
 
 ### 每支腳本做什麼
 
-不用全部跑，每一支都可以單獨用。
+不用全部跑，想要哪一項就跑哪一支。檔案請放在同一個資料夾，它們有時候會互相用到。
 
 | 腳本 | 做什麼 | 怎麼跑 |
 |---|---|---|
 | `setup.sh` | 一項一項問，幫你跑下面這幾支 | `bash setup.sh` |
 | `dock.sh` | 清掉 Dock，照清單重排，沒裝的自動跳過 | `bash dock.sh` |
 | `colors.sh` | 終端機換深色配色 Catppuccin | `bash colors.sh` |
-| `prompt.sh` | 美化提示列 | `bash prompt.sh` |
+| `prompt.sh` | 提示列換成彩色色塊 | `bash prompt.sh` |
 | `apps.sh` | 用 Homebrew 裝軟體，已經有的跳過 | `bash apps.sh` |
 | `settings.sh` | 輕點就是點擊、顯示副檔名、深色模式 | `bash settings.sh` |
 
@@ -85,18 +85,27 @@ bash setup.sh
 bash dock.sh apply "Notes" "Safari"   # 不改清單，直接指定 Dock 要放什麼
 bash dock.sh size 40                  # Dock 圖示大小
 bash colors.sh macchiato              # 比預設的 Mocha 淺一階，還有 frappe
-bash prompt.sh simple                 # 只有資料夾名稱和一個箭頭
+bash prompt.sh simple                 # 簡單版提示列，不用裝任何東西
 bash apps.sh install iina             # 只裝指定的軟體
 bash settings.sh dark                 # 只改深色模式，還有 tap、ext
 ```
 
 ### 提示列長這樣
 
-![提示列示意圖](prompt.png)
+![彩色色塊提示列](prompt.png)
 
-看得到現在的資料夾和 git 分支。`*` 是有改過還沒加入的檔案，`+` 是已經加入、還沒提交的。上一個指令失敗，箭頭會全部變紅。
+由左到右是：系統圖示和使用者名稱、資料夾、git 分支、程式語言版本、現在時間。指令跑超過 2 秒，後面會寫跑了多久。git 分支後面有 `!` 代表檔案改過還沒提交。上一個指令失敗，箭頭會變紅。
 
-（這是示意圖，照 zsh 實際的輸出畫的，不是 Mac 的截圖。）
+樣式是 [Starship](https://starship.rs/) 官方的 [Catppuccin Powerline](https://starship.rs/presets/catppuccin-powerline)，只關掉毫秒和桌面通知。顏色會跟著 `colors.sh` 選的 Mocha、Macchiato 或 Frappé。
+
+（圖是真的 zsh 和 Starship 在 Linux 上跑出來的畫面，系統圖示換成 Mac 上會看到的那個。）
+
+- **會多裝兩樣東西：** Starship，還有一個有圖示的字型 MesloLGS Nerd Font。用 Homebrew 裝，安裝前會先問。
+- **字型會自動換：** 內建「終端機」現在用的描述檔會換成這個字型。沒換成功的話圖示會變方塊，腳本會告訴你怎麼手動換。
+- **VS Code 的終端機要自己換：** 設定裡搜尋 `terminal.integrated.fontFamily`，填 `MesloLGS Nerd Font`。
+- **macOS 要 26 以上：** 舊版內建的終端機顯示不出這些顏色，腳本會停下來，請你改用簡單版。
+- **想自己改樣式：** 改 `~/.quickly-wonderful-macos/starship.toml`。例如覺得打字的空間太小，把 `[line_break]` 下面的 `disabled = true` 改成 `false`，指令就會換到下一行。你原本的 `~/.config/starship.toml` 不會動。
+- **截圖貼上網之前：** 最前面是你的使用者名稱，不想給人看就先遮掉。
 
 ## 還原
 
@@ -112,7 +121,7 @@ bash setup.sh restore
 |---|---|
 | `dock.sh` | 回到第一次執行之前的 Dock。想回到剛買來的樣子用 `bash dock.sh reset` |
 | `colors.sh` | 換回原本的配色。Catppuccin 會留在描述檔清單，可以自己刪 |
-| `prompt.sh` | 拿掉它加在 `~/.zshrc` 的那一段，你自己加的設定不會動 |
+| `prompt.sh` | 拿掉它加在 `~/.zshrc` 的那一段，字型換回原本的，你自己加的設定不會動。Starship 和字型要移除的話，跑 `bash apps.sh restore` |
 | `apps.sh` | 只移除這支腳本裝的，移除前會先問。Homebrew 會留著 |
 | `settings.sh` | 回到改之前的值。外觀原本是「自動」的話，要自己再選一次 |
 
@@ -121,9 +130,9 @@ bash setup.sh restore
 ## 跑之前先知道
 
 - **在 Mac 上跑過的：** Homebrew 官方安裝指令，還有用 Homebrew 裝 Git、VS Code、ONLYOFFICE，在 macOS 27.2 上裝成功過。Dock 清掉重排、終端機換 Mocha，也用過更早的寫法。
-- **還沒在 Mac 上跑過的：** 這裡的六支腳本都是後來重新整理的，還沒有整支在 Mac 上跑過，`SKILL.md` 也還沒實際聊過一遍。`settings.sh` 和各支的還原，連裡面的指令都還沒在 Mac 上試過。
-- **已經做過的檢查：** 在 Linux 上用跟 Mac 內建同版的 bash 3.2 和假的 Mac 指令，模擬跑過執行、重跑和還原。提示列在真的 zsh 裡跑過。
-- **會跳出詢問：** `colors.sh` 會要求控制「終端機」，`settings.sh` 的深色模式會要求控制「System Events」，按允許才能繼續。
+- **還沒在 Mac 上跑過的：** 這裡的六支腳本都是後來重新整理的，還沒有整支在 Mac 上跑過，`SKILL.md` 也還沒實際聊過一遍。`settings.sh`、彩色色塊提示列、自動換字型和各支的還原，連裡面的指令都還沒在 Mac 上試過。
+- **已經做過的檢查：** 在 Linux 上用跟 Mac 內建同版的 bash 3.2 和假的 Mac 指令，模擬跑過執行、重跑和還原。提示列用真的 zsh 和 Starship 在 Linux 上跑過。
+- **會跳出詢問：** `colors.sh` 和 `prompt.sh` 會要求控制「終端機」，`settings.sh` 的深色模式會要求控制「System Events」，按允許才能繼續。
 - **裝 Homebrew：** 沒有的話，`apps.sh` 會先問，你說好才執行 [Homebrew 官方](https://brew.sh/)的安裝指令。那會從網路下載安裝程式來跑，也要輸入 Mac 密碼。腳本裡只有這裡會從網路抓程式直接執行。
 - **fastfetch 的截圖：** 會印出使用者名稱、電腦名稱和區網 IP，貼上網之前先遮掉。
 
@@ -156,5 +165,6 @@ Mac 才有、很好用的：
 ## 出處
 
 - 終端機配色是 [Catppuccin for Terminal.app](https://github.com/catppuccin/Terminal.app)，MIT 授權。這裡沒有放它的檔案，執行時才從官方 repo 下載固定的版本，核對過內容才匯入。
+- 提示列用 [Starship](https://github.com/starship/starship)，ISC 授權，樣式由它自己產生。字型是 [Nerd Fonts](https://github.com/ryanoasis/nerd-fonts) 改過的 Meslo LG，Apache 2.0 授權。這裡都沒有放它們的檔案。
 - 軟體用 [Homebrew](https://brew.sh/) 安裝，電腦資訊用 [fastfetch](https://github.com/fastfetch-cli/fastfetch)。
 - 封面的蘋果是自己畫的。這個專案跟 Apple 沒有關係，macOS 是 Apple Inc. 的商標。
